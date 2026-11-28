@@ -538,8 +538,8 @@ uploadForm.addEventListener('submit', async (e) => {
         const condition = document.getElementById('condition').value;
         const negotiable = document.getElementById('negotiable').checked;
                 const itemLocation = document.getElementById('location').value.trim();
-        const campus = findCampus(document.getElementById('campus').value);
-        if (!campus) throw new Error('Please choose your school from the list. Pick "Other school" if it is not there.');
+               const campus = currentUser.school || '';
+        if (!campus) throw new Error('Choose your school first. Use the "Choose your school" card at the top of your profile.');
         if (campus === OTHER_CAMPUS && !itemLocation) throw new Error(`Type your school's name in the "Hostel or area" box.`);
         const description = document.getElementById('description').value;
                 const imageFiles = selectedPhotos;
@@ -763,7 +763,8 @@ function setAuthMode(mode) {
         document.querySelectorAll('.signup-only').forEach(el => el.style.display = signup ? 'block' : 'none');
     document.querySelectorAll('.signin-only').forEach(el => el.style.display = signup ? 'none' : 'block');
         document.getElementById('auth-name').required = signup;
-    document.getElementById('auth-terms').required = signup;
+        document.getElementById('auth-terms').required = signup;
+    document.getElementById('auth-school').required = signup;
           applyAccountType();
     showAuthMessage('');
     setTimeout(() => { if (authCard.style.display !== 'none') ensureCaptcha(); }, 0);
@@ -780,7 +781,8 @@ function applyRoleView() {
     badge.textContent = isAdmin
         ? 'Admin'
         : (currentUser.is_seller ? tier.charAt(0).toUpperCase() + tier.slice(1) + ' Tier' : 'Buyer');
-    badge.classList.toggle('admin-badge', isAdmin);
+        badge.classList.toggle('admin-badge', isAdmin);
+    renderSchoolCard();
     fillSettings();
     refreshOwnAvatar();
 }
@@ -832,14 +834,16 @@ function renderProfile() {
             profileUser.style.display = loggedIn ? 'block' : 'none';
         loadSavedSearches();
     loadBlocked();
-    if (!loggedIn) document.body.classList.remove('is-admin');
+      if (!loggedIn) document.body.classList.remove('is-admin');
+    renderSchoolCard();
     if (loggedIn) {
                 const name = currentUser.display_name || currentUser.store_name || currentUser.email || 'Me';
                        applyRoleView();
                 refreshSellerStatus();
                 loadWishlistIds();
         loadFollowingIds();
-        checkAdmin();
+                checkAdmin();
+        loadMySchool();
         document.getElementById('profile-name').textContent = name;
                  refreshOwnAvatar();         
         updateListingCount();
@@ -912,6 +916,8 @@ if (whatsapp_number.startsWith('0')) whatsapp_number = '234' + whatsapp_number.s
             saveDemoUser(currentUser);
         } else if (authMode === 'signup') {
                         if (!captchaToken) throw new Error('The security check is still loading. Please wait a few seconds, then tap again.');
+                        const school = findCampus(document.getElementById('auth-school').value);
+            if (!school) throw new Error('Please choose your school from the list. Pick "Other school" if it is not there.');
             const { data, error } = await db.auth.signUp({
                 email,
                 password,
@@ -919,7 +925,8 @@ if (whatsapp_number.startsWith('0')) whatsapp_number = '234' + whatsapp_number.s
                     captchaToken,
                     data: {
                                                 account_type: accountType,
-                        terms_accepted_at: new Date().toISOString(),
+                                                terms_accepted_at: new Date().toISOString(),
+                        school,
                         display_name: store_name,
                         store_name: accountType === 'seller' ? store_name : '',
                         whatsapp_number: accountType === 'seller' ? whatsapp_number : ''
@@ -1852,7 +1859,7 @@ function startEdit(item) {
     document.getElementById('condition').value = item.condition || 'used';
     document.getElementById('negotiable').checked = !!item.negotiable;
     document.getElementById('location').value = item.location || '';
-        document.getElementById('campus').value = item.campus || '';
+        
     document.getElementById('images').value = '';
         document.getElementById('images').required = false;
     selectedPhotos = [];
@@ -1880,7 +1887,7 @@ async function startDuplicate(item, btn) {
         document.getElementById('condition').value = item.condition || 'used';
         document.getElementById('negotiable').checked = !!item.negotiable;
         document.getElementById('location').value = item.location || '';
-        document.getElementById('campus').value = item.campus || '';
+        
         formError.textContent = '';
 
         // copy the photos into the preview, so the copy gets its own files
@@ -2757,6 +2764,103 @@ function findCampus(text) {
     if (!list || typeof CAMPUS_LIST === 'undefined') return;
     list.innerHTML = CAMPUS_LIST.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
 })();
+
+// ---------- Your school (one per account) ----------
+function renderSchoolCard() {
+    const notice = document.getElementById('school-notice');
+    if (!currentUser) {
+        notice.style.display = 'none';
+        return;
+    }
+    const loaded = currentUser.school_loaded === true;
+    const hasSchool = !!currentUser.school;
+    const isAdmin = !!currentUser.is_admin;
+
+    notice.style.display = (loaded && !hasSchool && !isAdmin) ? '' : 'none';
+
+    document.getElementById('profile-school').textContent = hasSchool ? `📍 ${currentUser.school}` : '';
+    document.getElementById('school-title').textContent = hasSchool ? 'Your school' : 'Choose your school';
+
+    const current = document.getElementById('school-current');
+    current.textContent = hasSchool ? currentUser.school : '';
+    current.style.display = hasSchool ? '' : 'none';
+
+    document.getElementById('school-help').textContent = hasSchool
+        ? 'Your items appear in your school community. You can change your school once every 90 days.'
+        : 'Your school is your community. Pick it once and your items will appear there.';
+
+    document.getElementById('school-change-btn').style.display = (loaded && hasSchool) ? '' : 'none';
+    document.getElementById('school-form').style.display = (loaded && !hasSchool) ? 'block' : 'none';
+
+    const postSchool = document.getElementById('post-school');
+    if (postSchool) {
+        postSchool.textContent = hasSchool
+            ? currentUser.school
+            : 'Not chosen yet. Use the "Choose your school" card at the top of this page.';
+    }
+}
+
+async function loadMySchool() {
+    if (!db || !currentUser) return;
+    const userId = currentUser.id;
+    const { data, error } = await db
+        .from('profiles')
+        .select('school, school_changed_at')
+        .eq('id', userId)
+        .maybeSingle();
+    if (error) {
+        console.error(error);
+        return;
+    }
+    if (!currentUser || currentUser.id !== userId) return;
+    currentUser.school = (data && data.school) || '';
+    currentUser.school_changed_at = (data && data.school_changed_at) || null;
+    currentUser.school_loaded = true;
+    renderSchoolCard();
+}
+
+document.getElementById('school-notice-btn').addEventListener('click', () => {
+    switchTab(navProfile, profileSection);
+    document.getElementById('school-card').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.getElementById('school-change-btn').addEventListener('click', () => {
+    document.getElementById('school-form').style.display = 'block';
+    document.getElementById('school-change-btn').style.display = 'none';
+    document.getElementById('school-input').focus();
+});
+
+document.getElementById('school-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('school-msg');
+    const btn = document.getElementById('school-save');
+    setMsg(msg, '');
+    setButtonLoading(btn, true, 'Saving...');
+    try {
+        if (!currentUser || !db) throw new Error('Please sign in first.');
+        const school = findCampus(document.getElementById('school-input').value);
+        if (!school) throw new Error('Please choose your school from the list. Pick "Other school" if it is not there.');
+        if (school === currentUser.school) throw new Error('That is already your school.');
+
+        const hadSchool = !!currentUser.school;
+        if (hadSchool && !confirm(`Change your school to ${school}? You will not be able to change it again for 90 days, and your items will move to the new school.`)) return;
+
+        const { error } = await db.rpc('set_my_school', { p_school: school });
+        if (error) throw error;
+
+        currentUser.school = school;
+        if (hadSchool) currentUser.school_changed_at = new Date().toISOString();
+        document.getElementById('school-form').reset();
+        renderSchoolCard();
+        if (currentUser.is_seller) loadMyListings();
+        setMsg(msg, 'School saved.', true);
+        showToast('School saved', school);
+    } catch (err) {
+        setMsg(msg, err.message);
+    } finally {
+        setButtonLoading(btn, false, 'Save school');
+    }
+});
 
 // ---------- Startup ----------
 loadHomeTab('explore');
