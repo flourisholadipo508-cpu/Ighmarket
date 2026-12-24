@@ -12,7 +12,7 @@
       transform: rotate(-20deg); pointer-events: none;
     }
     .xmas-lights {
-      position: absolute; top: 100%; left: 0; width: 100%;
+            position: fixed; top: 0; left: 0; width: 100%; z-index: 2000;
       display: flex; justify-content: space-around;
       border-top: 1px solid #2f5d3a; pointer-events: none;
     }
