@@ -71,6 +71,6 @@
   // Footer greeting
   document.querySelector("footer")?.insertAdjacentHTML(
     "afterbegin",
-    '<p class="xmas-greeting">🎄 Merry Christmas from Bamtol World 🎄</p>'
+    '<p class="xmas-greeting">🎄 Merry Christmas from IGH Market 🎄</p>'
   );
 })();
