@@ -1,1 +1,4 @@
 .git
+.assetsignore
+worker.js
+wrangler.jsonc
