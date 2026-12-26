@@ -1,0 +1,15 @@
+{
+  "name": "bamtolworld-com",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "keep_vars": true,
+  "vars": {
+    // Public "anon" key, the same one already in app.js
+    "SUPABASE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlyc2N1anNwb3Vmc2x3YWJxbmJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4NDcyMDcsImV4cCI6MjA5NjQyMzIwN30.b3mDlaHUqp4AoIsKm1FhY1PgFwMZoOldc9fMepjGlP4"
+  },
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index.html"]
+  }
+}
